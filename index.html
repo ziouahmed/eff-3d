@@ -56,7 +56,7 @@ const b64d=t=>{let b=t.replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='
 if(imp||!D){manage(imp?imp[1]:null);return}
 if(!window.THREE){err('<div><b>Bibliothèque 3D non chargée.</b><br>Vérifiez la connexion internet puis rechargez la page.</div>');return}
 if(!D||!Array.isArray(D.o)||D.o.length<2){err('<div><b>Aucune pièce dans ce lien.</b><br>Scannez le QR code imprimé sur le plan de l’épreuve (EFF Studio).</div>');return}
-const Q=D.q||{},col=Q.c||'#b9c2cc';if(Q.b==='l')document.body.classList.add('light');
+const Q=D.q||{},col=Q.c||'#b4bac3';if(Q.b==='l')document.body.classList.add('light');
 $('#hName').textContent=D.n||'Pièce';$('#hSub').textContent=[D.m,D.s].filter(Boolean).join(' · ');$('#hVar').textContent=D.v||'';if(!D.v)$('#hVar').style.display='none';
 if(Q.s===0)$('#bSec').style.display='none';if(Q.m===0)$('#bMes').style.display='none';if(Q.a===0)$('#bAr').style.display='none';if(Q.n)document.querySelector('#bar [data-a="info"]').style.display='none';
 const outer=D.o.map(p=>({x:+p[0],r:Math.max(0,+p[1])})),Lt=Math.max(...outer.map(p=>p.x)),Rmax=Math.max(...outer.map(p=>p.r));
@@ -64,24 +64,29 @@ const segs=(D.a||[]).map(a=>{const s=+a[0],d0=+a[1],d1=+a[2];return s?{x0:Lt-d1,
 const rin=x=>{let r=0;for(const g of segs)if(x>=g.x0-1e-6&&x<=g.x1+1e-6){const t=g.x1>g.x0?(x-g.x0)/(g.x1-g.x0):0;r=Math.max(r,g.r0+(g.r1-g.r0)*t)}return r};
 const rout=x=>{for(let i=0;i<outer.length-1;i++){const a=outer[i],b=outer[i+1];if(x>=a.x-1e-9&&x<=b.x+1e-9&&b.x>a.x)return a.r+(b.r-a.r)*(x-a.x)/(b.x-a.x)}return 0};
 // closed profile: outer left→right, inner right→left
-const pts=[];for(const p of outer)pts.push(new THREE.Vector2(p.r,p.x));
+const EXT=(D.e||[]).map(e=>({x0:+e[0],x1:+e[1],R:+e[2]/2,p:+e[3],r:+e[2]/2-.6134*(+e[3])}));
+const pts=[];{const aug=[];for(let i=0;i<outer.length;i++){const a=outer[i];aug.push(a);const b=outer[i+1];if(!b||b.x<=a.x)continue;const cuts=[];for(const e of EXT)for(const x of [e.x0+1e-3,e.x1-1e-3])if(x>a.x&&x<b.x)cuts.push(x);cuts.sort((u,v)=>u-v).forEach(x=>aug.push({x,r:a.r+(b.r-a.r)*(x-a.x)/(b.x-a.x)}))}for(const p of aug){const e=EXT.find(e=>p.x>e.x0&&p.x<e.x1);pts.push(new THREE.Vector2(e?Math.min(p.r,e.r):p.r,p.x))}}
 const xs=new Set([0,Lt]);for(const g of segs){xs.add(g.x0);xs.add(g.x1)}const N=Math.min(800,Math.max(120,Math.round(Lt*4)));for(let i=0;i<=N;i++)xs.add(Lt*i/N);
 const xsA=[...xs].filter(x=>x>=0&&x<=Lt).sort((a,b)=>b-a);
 for(const x of xsA){let r=rin(x);r=Math.min(r,Math.max(0,rout(x)-.05));pts.push(new THREE.Vector2(r,x))}
 pts.push(pts[0].clone());
 const geo=new THREE.LatheGeometry(pts,96);geo.translate(0,-Lt/2,0);geo.rotateZ(-Math.PI/2);geo.computeVertexNormals();
-const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.localClippingEnabled=true;$('#v').appendChild(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});try{renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.85}catch(e){}renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.localClippingEnabled=true;$('#v').appendChild(renderer.domElement);
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(35,1,0.1,5000);
-scene.add(new THREE.HemisphereLight(0xffffff,0x445566,.85));const dl=new THREE.DirectionalLight(0xffffff,.75);dl.position.set(1,2,3);scene.add(dl);const dl2=new THREE.DirectionalLight(0xffffff,.35);dl2.position.set(-2,-1,-2);scene.add(dl2);
+try{const pm=new THREE.PMREMGenerator(renderer),es=new THREE.Scene(),sg=new THREE.SphereGeometry(50,32,16),cl=[],pa=sg.attributes.position;for(let i=0;i<pa.count;i++){const y=pa.getY(i)/50,c=y>0?.32+.33*y:.06+.2*(1+y);cl.push(c,c,c*1.04)}sg.setAttribute('color',new THREE.Float32BufferAttribute(cl,3));es.add(new THREE.Mesh(sg,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide})));[[0,30,10,40,10,2.4],[-30,10,20,8,30,1.3],[30,5,-20,12,26,.9]].forEach(([x,y,z,w,h,i])=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(i,i,i),side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);es.add(m)});scene.environment=pm.fromScene(es,.03).texture}catch(e){}
+scene.add(new THREE.HemisphereLight(0xffffff,0x445566,.3));const dl=new THREE.DirectionalLight(0xffffff,.75);dl.position.set(1,2,3);scene.add(dl);const dl2=new THREE.DirectionalLight(0xffffff,.35);dl2.position.set(-2,-1,-2);scene.add(dl2);
 const clip=new THREE.Plane(new THREE.Vector3(0,0,-1),Rmax*1.5);
-const mat=new THREE.MeshStandardMaterial({color:col,metalness:.55,roughness:.38,side:THREE.DoubleSide,clippingPlanes:[clip]});
+const mat=new THREE.MeshStandardMaterial({color:col,metalness:.7,roughness:.3,side:THREE.DoubleSide,clippingPlanes:[clip]});
 const part=new THREE.Group();scene.add(part);const mesh=new THREE.Mesh(geo,mat);part.add(mesh);
 const edgeMat=new THREE.LineBasicMaterial({color:0x222222,clippingPlanes:[clip]});part.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo,25),edgeMat));
 // transverse holes shown as dark bores
 const darkMat=new THREE.MeshStandardMaterial({color:0x22262c,roughness:.9,side:THREE.DoubleSide,clippingPlanes:[clip]});
 for(const t of D.t||[]){const X=+t[0],r=+t[1]/2,dep=+t[2]||2*rout(X),R=rout(X);const c=new THREE.Mesh(new THREE.CylinderGeometry(r,r,Math.min(dep,2*R)+.2,40,1,true),darkMat);c.position.set(X-Lt/2,R-Math.min(dep,2*R)/2,0);part.add(c);const cap=new THREE.Mesh(new THREE.CircleGeometry(r,40),darkMat);cap.rotation.x=-Math.PI/2;cap.position.set(X-Lt/2,R+.05,0);part.add(cap)}
-// thread zones: orange tint ring
-for(const th of D.f||[]){const s=+th[0],L=+th[1],r=+th[2]/2;const x0=s?Lt-L:0;const c=new THREE.Mesh(new THREE.CylinderGeometry(r,r,L,48,1,true),new THREE.MeshBasicMaterial({color:0xf26b1d,wireframe:true,transparent:true,opacity:.35,clippingPlanes:[clip]}));c.rotation.z=Math.PI/2;c.position.set(x0+L/2-Lt/2,0,0);part.add(c)}
+// real threads
+const thMat=new THREE.MeshStandardMaterial({color:col,metalness:.75,roughness:.28,side:THREE.DoubleSide,clippingPlanes:[clip]});
+function threadGeom(x0,x1,rMin,rMaj,p,internal,clipR){const L=x1-x0;if(!(L>0)||!(p>0)||!(rMaj>rMin))return null;const nx=Math.min(3000,Math.max(24,Math.ceil(L/p*28))),nt=Math.min(128,Math.max(48,Math.round(rMaj*8))),h=rMaj-rMin,prof=u=>{u-=Math.floor(u);if(u<1/16||u>15/16)return 1;if(u>=7/16&&u<=9/16)return 0;return u<.5?1-(u-1/16)/(6/16):(u-9/16)/(6/16)};const pos=new Float32Array((nx+1)*(nt+1)*3),idx=[];let k=0;for(let i=0;i<=nx;i++){const x=x0+L*i/nx,c=clipR?clipR(x):Infinity;for(let j=0;j<=nt;j++){const th=2*Math.PI*j/nt,f=prof(x/p-th/(2*Math.PI));let r=internal?rMaj-h*f:rMin+h*f;if(!internal)r=Math.max(Math.min(r,c),Math.min(rMin,c));pos[k++]=x-Lt/2;pos[k++]=r*Math.cos(th);pos[k++]=r*Math.sin(th)}}for(let i=0;i<nx;i++)for(let j=0;j<nt;j++){const a=i*(nt+1)+j,b=a+nt+1;idx.push(a,b,a+1,b,b+1,a+1)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g}
+for(const e of EXT){const g=threadGeom(e.x0,e.x1,e.r,e.R,e.p,false,rout);if(g)part.add(new THREE.Mesh(g,thMat))}
+for(const th of D.f||[]){const s=+th[0],L=+th[1],R=+th[2]/2,p=+th[3]||0,dr=+th[4]||R*.85;if(!p)continue;const x0=s?Lt-L:0,g=threadGeom(x0,x0+L,dr,R,p,true,null);if(g)part.add(new THREE.Mesh(g,thMat))}
 const controls=new THREE.OrbitControls(cam,renderer.domElement);controls.enableDamping=true;controls.rotateSpeed=.8;
 function reset(){const d=Math.max(Lt,2*Rmax)*1.9*Math.max(1,1.15/Math.max(.3,innerWidth/innerHeight));cam.position.set(d*.55,d*.42,d*.85);controls.target.set(0,0,0);cam.near=d/200;cam.far=d*20;cam.updateProjectionMatrix();controls.update()}
 function size(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}addEventListener('resize',size);size();reset();
